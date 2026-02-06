@@ -1,12 +1,16 @@
 const MONSTERS = [
-  { name: "スライム", hpMin: 8, hpMax: 12, attack: 4, defense: 1, exp: 4, gold: 3 },
-  { name: "ドラキー", hpMin: 10, hpMax: 14, attack: 5, defense: 2, exp: 6, gold: 4 },
-  { name: "おおがらす", hpMin: 12, hpMax: 16, attack: 6, defense: 2, exp: 8, gold: 5 },
+  { name: "スライム", hpMin: 8, hpMax: 12, attack: 4, defense: 1, exp: 4, gold: 3, sprite: "🟢" },
+  { name: "ドラキー", hpMin: 10, hpMax: 14, attack: 5, defense: 2, exp: 6, gold: 4, sprite: "🦇" },
+  { name: "おおがらす", hpMin: 12, hpMax: 16, attack: 6, defense: 2, exp: 8, gold: 5, sprite: "🐦" },
 ];
+
+const MAP_WIDTH = 11;
+const MAP_HEIGHT = 7;
 
 const state = {
   hero: {
     name: "勇者",
+    sprite: "🛡️",
     level: 1,
     hp: 30,
     maxHp: 30,
@@ -16,6 +20,8 @@ const state = {
     defense: 5,
     exp: 0,
     gold: 20,
+    x: 1,
+    y: 3,
   },
   phase: "travel",
   stepsToVillage: 12,
@@ -40,15 +46,38 @@ function log(text = "") {
   logPanel.scrollTop = logPanel.scrollHeight;
 }
 
-function updateStatus() {
-  const h = state.hero;
-  statusPanel.textContent =
-    `[勇者] HP:${h.hp}/${h.maxHp} MP:${h.mp}/${h.maxMp} Lv:${h.level} EXP:${h.exp} G:${h.gold}\n` +
-    `ミラ村まで あと ${state.stepsToVillage} マス`;
+function bar(label, value, max, cls = "hp") {
+  const pct = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
+  return `
+    <div class="stat-row">
+      <span>${label}</span>
+      <div class="bar"><div class="fill ${cls}" style="width:${pct}%"></div></div>
+      <strong>${value}/${max}</strong>
+    </div>`;
 }
 
-function setScene(text) {
-  scenePanel.textContent = text;
+function updateStatus() {
+  const h = state.hero;
+  const enemy = state.currentMonster
+    ? `<div class="enemy-status">${state.currentMonster.sprite} ${state.currentMonster.name}${bar("HP", Math.max(0, state.currentMonster.hp), state.currentMonster.maxHp, "enemy")}</div>`
+    : "";
+
+  statusPanel.innerHTML = `
+    <div class="hero-status">
+      <div class="hero-head">${h.sprite} ${h.name} Lv.${h.level} / EXP ${h.exp} / ${h.gold}G</div>
+      ${bar("HP", Math.max(0, h.hp), h.maxHp, "hp")}
+      ${bar("MP", Math.max(0, h.mp), h.maxMp, "mp")}
+      <div class="distance">ミラ村まで あと ${state.stepsToVillage} マス</div>
+    </div>
+    ${enemy}`;
+}
+
+function setScene(content, asHtml = false) {
+  if (asHtml) {
+    scenePanel.innerHTML = content;
+  } else {
+    scenePanel.textContent = content;
+  }
 }
 
 function damage(attackerAtk, targetDef) {
@@ -60,7 +89,9 @@ function createMonster() {
   const t = MONSTERS[rand(0, MONSTERS.length - 1)];
   return {
     name: t.name,
+    sprite: t.sprite,
     hp: rand(t.hpMin, t.hpMax),
+    maxHp: t.hpMax,
     attack: t.attack,
     defense: t.defense,
     exp: t.exp,
@@ -103,6 +134,8 @@ function onHeroDefeated() {
   const h = state.hero;
   h.hp = h.maxHp;
   h.mp = h.maxMp;
+  h.x = 1;
+  h.y = 3;
   state.stepsToVillage = Math.max(1, state.stepsToVillage + 2);
   state.currentMonster = null;
   state.phase = "travel";
@@ -135,9 +168,16 @@ function finishBattleWin() {
   render();
 }
 
+function moveHero(dx, dy) {
+  if (state.phase !== "travel") return;
+  const h = state.hero;
+  h.x = Math.max(0, Math.min(MAP_WIDTH - 1, h.x + dx));
+  h.y = Math.max(0, Math.min(MAP_HEIGHT - 1, h.y + dy));
+  travelStep();
+}
+
 function travelStep() {
   state.stepsToVillage -= 1;
-  setScene("勇者は草原道を進んだ。");
   log("勇者は草原道を進んだ。");
 
   if (state.stepsToVillage <= 0) {
@@ -173,10 +213,37 @@ function showInfo() {
   log("【旅のメモ】\n・魔王ゼルガード復活の鍵は『守り石』の破壊\n・ミラ村の賢者の末裔が“星導の地図”を持つ\n・地図は最終的に魔王城への道を示すらしい");
 }
 
+function renderTravelScene() {
+  const h = state.hero;
+  let tiles = "";
+  for (let y = 0; y < MAP_HEIGHT; y += 1) {
+    for (let x = 0; x < MAP_WIDTH; x += 1) {
+      const isHero = h.x === x && h.y === y;
+      const isVillage = x >= MAP_WIDTH - 2 && y >= 2 && y <= 4;
+      const deco = x % 3 === 0 && y % 2 === 0;
+      let tileClass = "grass";
+      let sprite = "";
+      if (isVillage) {
+        tileClass = "village";
+        sprite = "🏠";
+      } else if (deco) {
+        sprite = "🌲";
+      }
+      if (isHero) sprite = h.sprite;
+      tiles += `<div class="tile ${tileClass}">${sprite}</div>`;
+    }
+  }
+
+  setScene(
+    `<div class="travel-title">草原道を進み、東のミラ村を目指そう（WASD / 矢印キー）</div>
+     <div class="travel-map">${tiles}</div>`,
+    true
+  );
+}
+
 function renderTravelMenu() {
-  setScene("リュカの村から東へ向かう草原道");
-  setCommands("どうする？", [
-    { label: "すすむ", onClick: travelStep },
+  renderTravelScene();
+  setCommands("移動はキーボード", [
     { label: "やすむ", onClick: rest },
     { label: "じょうほう", onClick: showInfo },
     {
@@ -193,7 +260,14 @@ function renderTravelMenu() {
 function renderBattleMenu() {
   const m = state.currentMonster;
   if (!m) return;
-  setScene(`${m.name} HP:${m.hp}`);
+  setScene(
+    `<div class="battle-scene">
+      <div class="hero-sprite">${state.hero.sprite}</div>
+      <div class="vs">⚔️</div>
+      <div class="monster-sprite">${m.sprite}</div>
+    </div>`,
+    true
+  );
   setCommands("コマンド？", [
     {
       label: "たたかう",
@@ -250,7 +324,15 @@ function renderBattleMenu() {
 }
 
 function renderArrival() {
-  setScene("【ミラ村 到着】");
+  setScene(
+    `<div class="arrival-scene">
+      <div class="sky">🌇</div>
+      <div class="town">🏠🏠⛪🏠🏡</div>
+      <div class="road">＝＝＝＝＝＝＝</div>
+      <div class="hero-arrival">${state.hero.sprite} ミラ村へ到着！</div>
+    </div>`,
+    true
+  );
   log("夕焼けの中、勇者はミラ村の門をくぐった。道中で出会った魔物たちは、明らかに以前より凶暴化している。\n村の中央には古い石碑。『星の導きは三つに裂かれ、闇の玉座を指し示す』\n――魔王ゼルガード討伐への旅は、まだ始まったばかりだ。\n--- 第1章 完 ---");
   setCommands("第1章クリア", [
     {
@@ -274,8 +356,27 @@ function render() {
   if (state.phase === "end") return renderEnd();
 }
 
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  const moveKeys = {
+    w: [0, -1],
+    a: [-1, 0],
+    s: [0, 1],
+    d: [1, 0],
+    arrowup: [0, -1],
+    arrowleft: [-1, 0],
+    arrowdown: [0, 1],
+    arrowright: [1, 0],
+  };
+
+  if (moveKeys[key]) {
+    event.preventDefault();
+    const [dx, dy] = moveKeys[key];
+    moveHero(dx, dy);
+  }
+});
+
 (function start() {
-  setScene("【序章：旅立ち】");
   log("辺境の地にあるリュカの村。平和だった空を、昨夜あかぐろい稲妻が裂いた。\n守り石を砕いた者――魔王ゼルガードが復活したのだ。\n村長は若き勇者（男）に使命を託す。\n『東のミラ村へ向かえ。賢者の末裔が“星導の地図”を守っている。』\nこうして、最初の旅が始まった。\n");
   render();
 })();
