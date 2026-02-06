@@ -1,0 +1,81 @@
+:root {
+  --bg: #111827;
+  --panel: #1f2937;
+  --line: #374151;
+  --text: #f9fafb;
+  --sub: #cbd5e1;
+  --accent: #60a5fa;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #0f172a, #020617);
+  color: var(--text);
+  font-family: "Yu Gothic UI", "Hiragino Kaku Gothic ProN", sans-serif;
+}
+
+.game-shell {
+  width: min(900px, 94vw);
+  margin: 20px auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: 0.02em;
+}
+
+.subtitle {
+  margin-top: 6px;
+  color: var(--sub);
+}
+
+.panel {
+  border: 2px solid var(--line);
+  background: rgba(31, 41, 55, 0.88);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.status { line-height: 1.7; }
+.scene { min-height: 56px; font-weight: 700; }
+.log {
+  min-height: 200px;
+  max-height: 360px;
+  overflow-y: auto;
+  white-space: pre-line;
+  line-height: 1.7;
+}
+
+.controls h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.button-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+button {
+  background: #0f172a;
+  color: var(--text);
+  border: 1px solid var(--accent);
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+button:hover { background: #1e3a8a; }
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .button-grid { grid-template-columns: 1fr; }
+}
